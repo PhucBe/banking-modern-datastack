@@ -4,16 +4,13 @@ import json
 import pandas as pd
 from datetime import datetime
 import os
-from pathlib import Path
+import time
 from dotenv import load_dotenv
 
 # -----------------------------
 # Load secrets from .env
 # -----------------------------
-ENV_PATH = Path(__file__).resolve().parent / ".env"
-load_dotenv(dotenv_path=ENV_PATH, override=True)
-
-print("KAFKA_BOOTSTRAP =", os.getenv("KAFKA_BOOTSTRAP"))
+load_dotenv()
 
 # Kafka consumer settings
 consumer = KafkaConsumer(
@@ -55,25 +52,47 @@ def write_to_minio(table_name, records):
     print(f'✅ Uploaded {len(records)} records to s3://{bucket}/{s3_key}')
 
 # Batch consume
-batch_size = 50
+batch_size = int(os.getenv("KAFKA_BATCH_SIZE", "50"))
+flush_interval_seconds = int(os.getenv("KAFKA_FLUSH_INTERVAL_SECONDS", "10"))
 buffer = {
     'banking_server.public.customers': [],
     'banking_server.public.accounts': [],
     'banking_server.public.transactions': []
 }
+first_buffered_at = {topic: None for topic in buffer}
 
 print("✅ Connected to Kafka. Listening for messages...")
 
-for message in consumer:
-    topic = message.topic
-    event = message.value
-    payload = event.get("payload", {})
-    record = payload.get("after")  # Only take the actual row
+while True:
+    messages = consumer.poll(timeout_ms=1000, max_records=batch_size)
 
-    if record:
-        buffer[topic].append(record)
-        print(f"[{topic}] -> {record}")  # Debugging
+    for topic_partition, topic_messages in messages.items():
+        topic = topic_partition.topic
 
-    if len(buffer[topic]) >= batch_size:
-        write_to_minio(topic.split('.')[-1], buffer[topic])
-        buffer[topic] = []
+        for message in topic_messages:
+            event = message.value
+            payload = event.get("payload", {})
+            record = payload.get("after")  # Only take the actual row
+
+            if record:
+                if first_buffered_at[topic] is None:
+                    first_buffered_at[topic] = time.monotonic()
+                buffer[topic].append(record)
+                print(f"[{topic}] -> {record}")  # Debugging
+
+            if len(buffer[topic]) >= batch_size:
+                write_to_minio(topic.split('.')[-1], buffer[topic])
+                buffer[topic] = []
+                first_buffered_at[topic] = None
+
+    now = time.monotonic()
+    for topic, records in buffer.items():
+        should_flush = (
+            records
+            and first_buffered_at[topic] is not None
+            and now - first_buffered_at[topic] >= flush_interval_seconds
+        )
+        if should_flush:
+            write_to_minio(topic.split('.')[-1], records)
+            buffer[topic] = []
+            first_buffered_at[topic] = None

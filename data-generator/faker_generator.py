@@ -8,24 +8,27 @@ import sys
 import os
 from dotenv import load_dotenv
 
+
 load_dotenv()
 
-# -----------------------------
+
 # Project configuration (safe to hardcode here)
-# -----------------------------
 NUM_CUSTOMERS = 10
 ACCOUNTS_PER_CUSTOMER = 2
 NUM_TRANSACTIONS = 50
 MAX_TXN_AMOUNT = 1000.00
 CURRENCY = "USD"
 
+
 # Non-zero initial balances
 INITIAL_BALANCE_MIN = Decimal("10.00")
 INITIAL_BALANCE_MAX = Decimal("1000.00")
 
+
 # Loop config
 DEFAULT_LOOP = True
 SLEEP_SECONDS = 2
+
 
 # CLI override (run once mode)
 parser = argparse.ArgumentParser(description="Run fake data generator")
@@ -33,18 +36,18 @@ parser.add_argument("--once", action="store_true", help="Run a single iteration 
 args = parser.parse_args()
 LOOP = not args.once and DEFAULT_LOOP
 
-# -----------------------------
+
 # Helpers
-# -----------------------------
 fake = Faker()
+
 
 def random_money(min_val: Decimal, max_val: Decimal) -> Decimal:
     val = Decimal(str(random.uniform(float(min_val), float(max_val))))
+
     return val.quantize(Decimal("0.01"), rounding=ROUND_DOWN)
 
-# -----------------------------
+
 # Connect to Postgres
-# -----------------------------
 conn = psycopg2.connect(
     host=os.getenv("POSTGRES_HOST"),
     port=os.getenv("POSTGRES_PORT"),
@@ -55,9 +58,8 @@ conn = psycopg2.connect(
 conn.autocommit = True
 cur = conn.cursor()
 
-# -----------------------------
+
 # Core generation logic (one iteration)
-# -----------------------------
 def run_iteration():
     customers = []
     # 1. Generate customers
@@ -103,9 +105,8 @@ def run_iteration():
 
     print(f"✅ Generated {len(customers)} customers, {len(accounts)} accounts, {NUM_TRANSACTIONS} transactions.")
 
-# -----------------------------
+
 # Main loop
-# -----------------------------
 try:
     iteration = 0
     while True:
@@ -116,9 +117,9 @@ try:
         if not LOOP:
             break
         time.sleep(SLEEP_SECONDS)
-
 except KeyboardInterrupt:
     print("\nInterrupted by user. Exiting gracefully...")
+
 
 finally:
     cur.close()

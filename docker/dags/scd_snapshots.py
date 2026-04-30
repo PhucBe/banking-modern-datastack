@@ -29,4 +29,4 @@ with DAG(
     )
 
 
-    dbt_snapshot
+    dbt_snapshot >> dbt_run_marts
