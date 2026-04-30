@@ -15,6 +15,9 @@ banking_dbt/macros/
 banking_dbt/seeds/
 banking_dbt/target/
 banking_dbt/tests/
+banking_dbt/dbt_packages/
+banking_dbt/package-lock.yml
+banking_dbt/packages.yml
 
 .env
 __pycache__/
