@@ -1,6 +1,6 @@
-name: jaffle_shop
+name: banking_dbt
 
-profile: jaffle_shop
+profile: banking_dbt
 
 seed-paths: ["seeds"]
 model-paths: ["models"]
